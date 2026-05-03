@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Our London</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400;1,700&family=Courier+Prime&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+:root {
+  --paper:  #F0E6C8;
+  --paper2: #E8D9A8;
+  --ink:    #2C1F0E;
+  --fade:   #6B4F2A;
+  --red:    #8B2020;
+  --sepia:  #A0784A;
+  --rust:   #C4622D;
+}
+
+html, body {
+  height: 100%; width: 100%;
+  overflow: hidden;
+  background: var(--paper);
+  font-family: 'Courier Prime', monospace;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Vignette */
+body::after {
+  content:''; position:fixed; inset:0;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(44,31,14,0.3) 100%);
+  pointer-events:none; z-index:9000;
+}
+
+/* ── HEADER ── */
+header {
+  flex-shrink: 0;
+  background: var(--ink);
+  padding: 10px 14px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--sepia);
+}
+
+.hdr-title { flex:1; text-align:center; }
+
+.hdr-pre {
+  font-size: 0.48rem; letter-spacing: 0.2em;
+  text-transform: uppercase; color: var(--sepia);
+  display: block; margin-bottom: 1px;
+}
+
+h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.65rem; font-weight: 700;
+  color: var(--paper); line-height: 1; letter-spacing: 0.03em;
+}
+
+h1 em { font-style: italic; color: #C4622D; }
+
+.stat {
+  text-align: center; min-width: 44px;
+}
+.stat-n {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.4rem; font-weight: 700;
+  color: #C4622D; display: block; line-height: 1;
+}
+.stat-l {
+  font-size: 0.42rem; text-transform: uppercase;
+  letter-spacing: 0.12em; color: var(--sepia); display: block;
+}
+
+/* ── FILTER PILLS ── */
+.filters {
+  flex-shrink: 0;
+  display: flex; overflow-x: auto; scrollbar-width: none;
+  border-bottom: 2px solid var(--ink);
+  background: var(--paper2);
+}
+.filters::-webkit-scrollbar { display: none; }
+
+.fp {
+  flex-shrink: 0;
+  font-size: 0.6rem; letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 8px 14px; border: none; border-right: 1px solid rgba(44,31,14,0.2);
+  background: transparent; color: var(--fade); cursor: pointer;
+  font-family: 'Courier Prime', monospace;
+  transition: background 0.12s, color 0.12s;
+  -webkit-tap-highlight-color: transparent;
+}
+.fp:last-child { border-right: none; }
+.fp.active { background: var(--red); color: var(--paper); }
+
+/* ── MAP AREA ── */
+#map-wrap {
+  flex: 1; position: relative; overflow: hidden; min-height: 0;
+  touch-action: pan-x pan-y;
+}
+
+/* SVG fills the space */
+#map-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* Dot layer on top */
+#dot-layer { position: absolute; inset: 0; pointer-events: none; }
+
+.pdot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  pointer-events: auto;
+  cursor: pointer;
+  box-shadow: 1px 1px 0 rgba(44,31,14,0.4);
+  transition: transform 0.1s;
+  /* Bigger tap target via pseudo */
+}
+.pdot::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+}
+.pdot:active { transform: translate(-50%,-50%) scale(1.35); }
+
+.plbl {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: 7px; font-weight: 700;
+  font-family: 'Courier Prime', monospace;
+  text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--ink); white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 0 5px var(--paper), 0 0 10px var(--paper), 0 0 3px var(--paper);
+}
+
+/* ── TOOLTIP — slides up from bottom ── */
+#tooltip {
+  position: absolute; left: 10px; right: 10px; bottom: 10px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--fade);
+  padding: 10px 14px 12px;
+  display: none; z-index: 500;
+  pointer-events: none;
+}
+
+.tt-orn { text-align:center; font-size: 0.65rem; letter-spacing: 0.3em; color: var(--sepia); margin-bottom: 4px; }
+.tt-name {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.05rem; font-style: italic; font-weight: 700;
+  display: block; line-height: 1.1; margin-bottom: 3px;
+}
+.tt-count {
+  font-size: 0.52rem; text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--red); display: block; margin-bottom: 6px;
+}
+.tt-dates {
+  font-size: 0.5rem; color: var(--fade); line-height: 1.65;
+  border-top: 1px solid rgba(160,120,74,0.4); padding-top: 5px;
+}
+
+/* Close hint */
+.tt-close {
+  position: absolute; top: 6px; right: 10px;
+  font-size: 0.55rem; color: var(--sepia); letter-spacing: 0.1em;
+}
+
+/* ── FOOTER ── */
+footer {
+  flex-shrink: 0;
+  background: var(--paper2);
+  border-top: 2px solid var(--ink);
+  padding: 5px 12px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+
+.leg { display: flex; align-items: center; gap: 8px; }
+.leg-item { display: flex; align-items: center; gap: 3px; font-size: 0.44rem; color: var(--fade); }
+.leg-dot { border-radius: 50%; display: inline-block; border: 1px solid var(--ink); }
+
+.foot-credit {
+  font-family: 'Playfair Display', serif;
+  font-style: italic; font-size: 0.52rem; color: var(--sepia);
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="stat">
+    <span class="stat-n">90</span>
+    <span class="stat-l">Dates</span>
+  </div>
+  <div class="hdr-title">
+    <span class="hdr-pre">✦ A Cartographic Record ✦</span>
+    <h1>Our <em>London</em></h1>
+  </div>
+  <div class="stat">
+    <span class="stat-n" id="pcount">—</span>
+    <span class="stat-l">Places</span>
+  </div>
+</header>
+
+<div class="filters">
+  <button class="fp active" onclick="setFilter('all',this)">✦ All</button>
+  <button class="fp" onclick="setFilter('cinema',this)">Cinema</button>
+  <button class="fp" onclick="setFilter('food',this)">Food</button>
+  <button class="fp" onclick="setFilter('culture',this)">Culture</button>
+  <button class="fp" onclick="setFilter('parks',this)">Parks</button>
+</div>
+
+<div id="map-wrap">
+
+  <!-- Illustrated SVG map — portrait-friendly viewBox -->
+  <svg id="map-svg" viewBox="0 0 500 700" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+    <defs>
+      <radialGradient id="bg" cx="50%" cy="50%" r="75%">
+        <stop offset="0%" stop-color="#E8D9A4"/>
+        <stop offset="100%" stop-color="#CCBA82"/>
+      </radialGradient>
+      <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="4" result="noise"/>
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.5" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+    </defs>
+
+    <!-- Paper background -->
+    <rect width="500" height="700" fill="url(#bg)"/>
+
+    <!-- Double border -->
+    <rect x="7" y="7" width="486" height="686" fill="none" stroke="#2C1F0E" stroke-width="2"/>
+    <rect x="12" y="12" width="476" height="676" fill="none" stroke="#2C1F0E" stroke-width="0.6"/>
+
+    <!-- Corner marks -->
+    <g stroke="#2C1F0E" stroke-width="0.8" fill="none" opacity="0.5">
+      <path d="M7,22 L7,7 L22,7"/>   <path d="M12,26 L12,12 L26,12"/>
+      <path d="M493,22 L493,7 L478,7"/> <path d="M488,26 L488,12 L474,12"/>
+      <path d="M7,678 L7,693 L22,693"/> <path d="M12,674 L12,688 L26,688"/>
+      <path d="M493,678 L493,693 L478,693"/> <path d="M488,674 L488,688 L474,688"/>
+    </g>
+
+    <!-- Lat/lng grid — very faint -->
+    <g stroke="#8B6B3D" stroke-width="0.3" opacity="0.2" stroke-dasharray="5,7">
+      <line x1="20" y1="175" x2="480" y2="175"/>
+      <line x1="20" y1="350" x2="480" y2="350"/>
+      <line x1="20" y1="525" x2="480" y2="525"/>
+      <line x1="125" y1="20" x2="125" y2="680"/>
+      <line x1="250" y1="20" x2="250" y2="680"/>
+      <line x1="375" y1="20" x2="375" y2="680"/>
+    </g>
+
+    <!-- Coord labels -->
+    <text x="18" y="172" font-family="Courier Prime,monospace" font-size="6" fill="#8B6B3D" opacity="0.45">51°33'</text>
+    <text x="18" y="347" font-family="Courier Prime,monospace" font-size="6" fill="#8B6B3D" opacity="0.45">51°30'</text>
+    <text x="18" y="522" font-family="Courier Prime,monospace" font-size="6" fill="#8B6B3D" opacity="0.45">51°28'</text>
+
+    <!-- Thames — the key geographical anchor -->
+    <!-- Runs roughly E-W at about y=390 in this coordinate space -->
+    <path d="M 20 418 Q 60 412 100 420 Q 140 428 175 415 Q 210 402 240 408 Q 270 414 300 405 Q 330 396 360 402 Q 390 408 420 400 Q 450 392 480 396"
+      fill="none" stroke="#7A9FB5" stroke-width="18" stroke-linecap="round" opacity="0.5"/>
+    <!-- Water shimmer lines -->
+    <path d="M 20 418 Q 60 412 100 420 Q 140 428 175 415 Q 210 402 240 408 Q 270 414 300 405 Q 330 396 360 402 Q 390 408 420 400 Q 450 392 480 396"
+      fill="none" stroke="#9BBDD4" stroke-width="10" stroke-linecap="round" opacity="0.35" stroke-dasharray="18,8"/>
+    <text x="250" y="445" font-family="Courier Prime,monospace" font-size="9" font-style="italic" fill="#5A7A94" text-anchor="middle" opacity="0.75">River Thames</text>
+
+    <!-- Borough area sketches — loose dashed outlines -->
+    <!-- Central London -->
+    <path d="M 160 250 Q 175 225 205 220 Q 235 215 260 228 Q 285 241 292 265 Q 299 289 290 310 Q 281 331 260 338 Q 239 345 215 337 Q 191 329 177 308 Q 163 287 160 268 Q 158 255 160 250 Z"
+      fill="rgba(139,107,61,0.07)" stroke="#8B6B3D" stroke-width="0.8" stroke-dasharray="4,3" opacity="0.6" filter="url(#rough)"/>
+
+    <!-- East London -->
+    <path d="M 340 220 Q 375 208 420 218 Q 455 226 465 255 Q 475 284 458 308 Q 441 332 408 335 Q 375 338 350 318 Q 325 298 322 270 Q 319 242 340 220 Z"
+      fill="rgba(139,107,61,0.05)" stroke="#8B6B3D" stroke-width="0.7" stroke-dasharray="4,4" opacity="0.45"/>
+
+    <!-- West London -->
+    <path d="M 25 280 Q 55 258 90 262 Q 120 266 138 288 Q 156 310 152 338 Q 148 366 125 378 Q 102 390 75 378 Q 48 366 33 340 Q 18 314 22 295 Q 24 284 25 280 Z"
+      fill="rgba(139,107,61,0.05)" stroke="#8B6B3D" stroke-width="0.7" stroke-dasharray="4,4" opacity="0.4"/>
+
+    <!-- North London -->
+    <path d="M 150 80 Q 190 65 240 70 Q 290 75 315 100 Q 335 122 328 152 Q 321 182 295 195 Q 269 208 238 202 Q 207 196 185 175 Q 163 154 155 128 Q 147 102 150 80 Z"
+      fill="rgba(139,107,61,0.05)" stroke="#8B6B3D" stroke-width="0.7" stroke-dasharray="4,4" opacity="0.4"/>
+
+    <!-- South London -->
+    <path d="M 130 468 Q 175 458 225 465 Q 270 472 295 498 Q 315 522 308 552 Q 301 582 270 595 Q 239 608 205 598 Q 171 588 150 562 Q 129 536 128 508 Q 127 480 130 468 Z"
+      fill="rgba(139,107,61,0.05)" stroke="#8B6B3D" stroke-width="0.7" stroke-dasharray="4,4" opacity="0.4"/>
+
+    <!-- Borough labels -->
+    <text x="225" y="282" font-family="Courier Prime,monospace" font-size="7" fill="#8B6B3D" text-anchor="middle" opacity="0.4" font-style="italic">Central</text>
+    <text x="395" y="275" font-family="Courier Prime,monospace" font-size="7" fill="#8B6B3D" text-anchor="middle" opacity="0.38" font-style="italic">East</text>
+    <text x="72" y="330" font-family="Courier Prime,monospace" font-size="7" fill="#8B6B3D" text-anchor="middle" opacity="0.38" font-style="italic">West</text>
+    <text x="235" y="130" font-family="Courier Prime,monospace" font-size="7" fill="#8B6B3D" text-anchor="middle" opacity="0.38" font-style="italic">North</text>
+    <text x="210" y="535" font-family="Courier Prime,monospace" font-size="7" fill="#8B6B3D" text-anchor="middle" opacity="0.38" font-style="italic">South</text>
+
+    <!-- Compass rose — top right, compact -->
+    <g transform="translate(442, 62)">
+      <circle cx="0" cy="0" r="24" fill="var(--paper)" stroke="#2C1F0E" stroke-width="1" opacity="0.92"/>
+      <circle cx="0" cy="0" r="19" fill="none" stroke="#8B6B3D" stroke-width="0.5" opacity="0.5"/>
+      <!-- N arrow filled -->
+      <polygon points="0,-18 3,-8 0,-11 -3,-8" fill="#2C1F0E"/>
+      <!-- Other arrows outline -->
+      <polygon points="0,18 3,8 0,11 -3,8" fill="#8B6B3D" opacity="0.6"/>
+      <polygon points="-18,0 -8,-3 -11,0 -8,3" fill="#8B6B3D" opacity="0.6"/>
+      <polygon points="18,0 8,-3 11,0 8,3" fill="#8B6B3D" opacity="0.6"/>
+      <text x="0" y="-21" font-family="Playfair Display,serif" font-size="8" font-weight="700" fill="#2C1F0E" text-anchor="middle">N</text>
+      <text x="0" y="28" font-family="Courier Prime,monospace" font-size="6" fill="#8B6B3D" text-anchor="middle" opacity="0.7">S</text>
+      <text x="-25" y="3" font-family="Courier Prime,monospace" font-size="6" fill="#8B6B3D" text-anchor="middle" opacity="0.7">W</text>
+      <text x="25" y="3" font-family="Courier Prime,monospace" font-size="6" fill="#8B6B3D" text-anchor="middle" opacity="0.7">E</text>
+      <circle cx="0" cy="0" r="2" fill="#2C1F0E"/>
+    </g>
+
+    <!-- Scale bar -->
+    <g transform="translate(30, 660)">
+      <line x1="0" y1="0" x2="60" y2="0" stroke="#2C1F0E" stroke-width="1.2"/>
+      <line x1="0" y1="-3" x2="0" y2="3" stroke="#2C1F0E" stroke-width="1.2"/>
+      <line x1="60" y1="-3" x2="60" y2="3" stroke="#2C1F0E" stroke-width="1.2"/>
+      <line x1="30" y1="-2" x2="30" y2="2" stroke="#2C1F0E" stroke-width="1"/>
+      <text x="30" y="-5" font-family="Courier Prime,monospace" font-size="6" fill="#2C1F0E" text-anchor="middle">~ 5 km</text>
+    </g>
+
+    <!-- Cartouche -->
+    <g transform="translate(250, 660)">
+      <rect x="-110" y="-12" width="220" height="19" rx="1"
+        fill="var(--paper)" stroke="#8B6B3D" stroke-width="0.8" opacity="0.85"/>
+      <text x="0" y="2" font-family="Courier Prime,monospace" font-size="7" font-style="italic"
+        fill="#6B4F2A" text-anchor="middle" opacity="0.7">Compiled from shared memory</text>
+    </g>
+  </svg>
+
+  <!-- Dots rendered here -->
+  <div id="dot-layer"></div>
+
+  <div id="tooltip">
+    <span class="tt-close">tap map to close</span>
+    <div class="tt-orn">— ✦ —</div>
+    <span class="tt-name" id="tt-name"></span>
+    <span class="tt-count" id="tt-count"></span>
+    <div class="tt-dates" id="tt-dates"></div>
+  </div>
+</div>
+
+<footer>
+  <div class="leg">
+    <span class="leg-item"><span class="leg-dot" style="width:7px;height:7px;background:#A0784A"></span>1×</span>
+    <span class="leg-item"><span class="leg-dot" style="width:10px;height:10px;background:#C4622D"></span>2–3×</span>
+    <span class="leg-item"><span class="leg-dot" style="width:13px;height:13px;background:#8B2020"></span>4+×</span>
+  </div>
+  <span class="foot-credit">Tap any mark</span>
+</footer>
+
+<script>
+const PLACES = [
+  { name:"Curzon Aldgate",        lat:51.5133, lng:-0.0719, cat:["cinema"],          dates:["#25 Coffee, sinners cinema","#26 Coffee & cinema","#65 Conversations, matcha","#71 Chill cafe","#73 Notting Hill brunch","#77 Thursday evening cinema","#88 Coffee & Curzon movie","#90 Cosy cafes & Curzon"] },
+  { name:"Curzon Victoria",       lat:51.4956, lng:-0.1437, cat:["cinema"],          dates:["#25 Curzon Victoria","#52 Victoria JJ, cinema","#59 Victoria Curzon"] },
+  { name:"Electric Cinema",       lat:51.5415, lng:-0.0043, cat:["cinema"],          dates:["#55 Rooftop cinema Stratford","#69 Electric cinema Housemaid"] },
+  { name:"Picturehouse Central",  lat:51.5111, lng:-0.1353, cat:["cinema"],          dates:["#56 Picturehouse Central"] },
+  { name:"Draughts Stratford",    lat:51.5393, lng: 0.0004, cat:["food"],            dates:["#66 Draughts Stratford","#70 Stratford game night","#74 Waterstones, Draughts","#82 Birthday surprise, draughts"] },
+  { name:"Waterstones Piccadilly",lat:51.5088, lng:-0.1359, cat:["culture","food"],  dates:["#54 Waterstones reading date","#56 Big Waterstones","#74 Waterstones, Draughts","#80 Book shopping, Dishoom"] },
+  { name:"Tate Modern",           lat:51.5076, lng:-0.0994, cat:["culture"],         dates:["#72 Tate Modern exhibition"] },
+  { name:"Royal Academy",         lat:51.5093, lng:-0.1395, cat:["culture"],         dates:["#60 RA Exhibition, Hatchards"] },
+  { name:"National Theatre",      lat:51.5072, lng:-0.1136, cat:["culture"],         dates:["#79 National Theatre, threads exhibition"] },
+  { name:"Hatchards",             lat:51.5072, lng:-0.1384, cat:["culture"],         dates:["#60 Hatchards Book Store"] },
+  { name:"Gail's / Marylebone",   lat:51.5198, lng:-0.1545, cat:["food"],            dates:["#31 Gail's, tea shopping","#58 Gail's, deep chats","#63 Marylebone coffee & books","#85 Marylebone date"] },
+  { name:"Dishoom Covent Garden", lat:51.5124, lng:-0.1240, cat:["food"],            dates:["#80 Dishoom dinner"] },
+  { name:"Dishoom Canary Wharf",  lat:51.5030, lng:-0.0185, cat:["food"],            dates:["#53 Canary Dishoom & cinema"] },
+  { name:"Lina Stores",           lat:51.5155, lng:-0.1441, cat:["food"],            dates:["#63 Lina Stores dinner"] },
+  { name:"Brick Lane Jazz Bar",   lat:51.5225, lng:-0.0711, cat:["food"],            dates:["#57 Sunday Jazz Bar Brick Lane"] },
+  { name:"Andaz Hotel",           lat:51.5187, lng:-0.0813, cat:["food"],            dates:["#68 Andaz — cuddling"] },
+  { name:"Jazz Café Camden",      lat:51.5372, lng:-0.1428, cat:["food","culture"],  dates:["#50 Nairaa & Chill RnB, Jazz Cafe"] },
+  { name:"Filtrd / Covent Garden",lat:51.5120, lng:-0.1241, cat:["food"],            dates:["#78 Filtrd Covent Garden"] },
+  { name:"The Outernet",          lat:51.5133, lng:-0.1305, cat:["culture"],         dates:["#36 After work, Outernet","#75 Outernet Concert"] },
+  { name:"Leicester Square",      lat:51.5113, lng:-0.1283, cat:["culture","parks"], dates:["#64 Reading date, Xmas market"] },
+  { name:"Battersea Park",        lat:51.4839, lng:-0.1534, cat:["parks"],           dates:["#62 Battersea fireworks nights"] },
+  { name:"All Points East",       lat:51.5387, lng:-0.0270, cat:["culture","parks"], dates:["#44 ALL POINTS EAST festival"] },
+  { name:"Stratford Arena",       lat:51.5387, lng: 0.0160, cat:["culture"],         dates:["#33 Tems concert","#83 Giveon concert","#84 Odeal concert"] },
+  { name:"Green Park",            lat:51.5027, lng:-0.1432, cat:["parks"],           dates:["#51 Picnic at Green Park","#89 Green park picnic"] },
+  { name:"Hampstead Heath",       lat:51.5623, lng:-0.1637, cat:["parks"],           dates:["#37 Hampstead Heath picnic"] },
+  { name:"Southbank",             lat:51.5055, lng:-0.1087, cat:["parks"],           dates:["#28 Southwark park & cuddles","#70 NYE Southbank walk"] },
+  { name:"St James's Park",       lat:51.5024, lng:-0.1346, cat:["parks"],           dates:["#59 St James Park autumn walk"] },
+  { name:"Regent's Canal",        lat:51.5363, lng:-0.0555, cat:["parks"],           dates:["#50 Canal walks"] },
+  { name:"Notting Hill",          lat:51.5138, lng:-0.2022, cat:["parks","food"],    dates:["#73 Notting Hill brunch"] },
+  { name:"Open Air Theatre",      lat:51.5270, lng:-0.1530, cat:["culture"],         dates:["#40 Open air theatre, Regent's Park"] },
+  { name:"Garden 120",            lat:51.5138, lng:-0.0906, cat:["culture"],         dates:["#42 Garden 120, board games"] },
+  { name:"Gabriel Moses Exhib.",  lat:51.5227, lng:-0.0777, cat:["culture"],         dates:["#43 Gabriel Moses exhibition"] },
+  { name:"East London Walks",     lat:51.5268, lng:-0.0552, cat:["parks"],           dates:["#34 East London itinerary","#72 London walks"] },
+  { name:"WatchHouse Coffee",     lat:51.5166, lng:-0.1006, cat:["food"],            dates:["#39 WatchHouse, Great Gatsby Play"] },
+  { name:"Reading Room / Pottery",lat:51.5450, lng:-0.1560, cat:["culture","food"],  dates:["#32 Reading room, vapiano","#58 Reading room, pottery"] },
+];
+
+// SVG viewBox: 0 0 500 700
+// Map lat/lng bounds — chosen to spread all places well in portrait
+const BOUNDS = { minLng:-0.220, maxLng:0.030, minLat:51.470, maxLat:51.580 };
+const SVG_W = 500, SVG_H = 700;
+const PAD = { l:30, r:30, t:40, b:55 };
+
+function project(lat, lng) {
+  const x = PAD.l + ((lng - BOUNDS.minLng) / (BOUNDS.maxLng - BOUNDS.minLng)) * (SVG_W - PAD.l - PAD.r);
+  const y = PAD.t + (1 - (lat - BOUNDS.minLat) / (BOUNDS.maxLat - BOUNDS.minLat)) * (SVG_H - PAD.t - PAD.b);
+  return { x, y };
+}
+
+// Convert SVG coords (in 500×700 space) to % of the actual rendered element
+// The SVG uses preserveAspectRatio xMidYMid meet, so we need to account for letterboxing
+function svgToOverlayPercent(svgX, svgY) {
+  const wrap = document.getElementById('map-wrap');
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  const svgAspect = SVG_W / SVG_H;
+  const wrapAspect = W / H;
+  let renderW, renderH, offsetX, offsetY;
+  if (wrapAspect > svgAspect) {
+    // letterbox left/right
+    renderH = H; renderW = H * svgAspect;
+    offsetX = (W - renderW) / 2; offsetY = 0;
+  } else {
+    // letterbox top/bottom
+    renderW = W; renderH = W / svgAspect;
+    offsetX = 0; offsetY = (H - renderH) / 2;
+  }
+  return {
+    left: ((offsetX + (svgX / SVG_W) * renderW) / W) * 100,
+    top:  ((offsetY + (svgY / SVG_H) * renderH) / H) * 100,
+  };
+}
+
+function dotCol(n) { return n>=5?'#8B2020': n>=3?'#C4622D': n>=2?'#D4804A':'#A0784A'; }
+function dotSz(n)  { return Math.min(9 + n*2.8, 22); }
+
+let currentFilter = 'all';
+const layer = document.getElementById('dot-layer');
+const tip   = document.getElementById('tooltip');
+
+function render() {
+  layer.innerHTML = '';
+  const filtered = currentFilter==='all' ? PLACES : PLACES.filter(p=>p.cat.includes(currentFilter));
+  document.getElementById('pcount').textContent = filtered.length;
+
+  filtered.forEach(p => {
+    const {x, y}      = project(p.lat, p.lng);
+    const {left, top} = svgToOverlayPercent(x, y);
+    const n   = p.dates.length;
+    const col = dotCol(n);
+    const sz  = dotSz(n);
+
+    // Soft halo
+    const halo = document.createElement('div');
+    halo.style.cssText = `position:absolute;border-radius:50%;pointer-events:none;left:${left}%;top:${top}%;width:${sz*3.2}px;height:${sz*3.2}px;transform:translate(-50%,-50%);background:radial-gradient(circle,${col}25 0%,transparent 70%);`;
+    layer.appendChild(halo);
+
+    // Dot
+    const dot = document.createElement('div');
+    dot.className = 'pdot';
+    dot.style.cssText = `left:${left}%;top:${top}%;width:${sz}px;height:${sz}px;background:${col};`;
+    dot.addEventListener('click', e => { e.stopPropagation(); showTip(p); });
+    dot.addEventListener('touchend', e => { e.preventDefault(); e.stopPropagation(); showTip(p); });
+    layer.appendChild(dot);
+
+    // Label for 3+ visits
+    if(n >= 3) {
+      const lbl = document.createElement('div');
+      lbl.className = 'plbl';
+      lbl.textContent = (p.name.length > 15 ? p.name.slice(0,14)+'…' : p.name).toUpperCase();
+      lbl.style.cssText = `left:${left}%;top:calc(${top}% - ${sz/2 + 8}px);font-size:${Math.min(6+n,9)}px;`;
+      layer.appendChild(lbl);
+    }
+  });
+}
+
+function showTip(p) {
+  document.getElementById('tt-name').textContent  = p.name;
+  document.getElementById('tt-count').textContent = `${p.dates.length} visit${p.dates.length!==1?'s':''}`;
+  document.getElementById('tt-dates').textContent = p.dates.slice(0,4).join('\n') + (p.dates.length>4?`\n+${p.dates.length-4} more`:'');
+  tip.style.display = 'block';
+}
+
+document.getElementById('map-wrap').addEventListener('click',  () => tip.style.display='none');
+document.getElementById('map-wrap').addEventListener('touchend', e => {
+  if(e.target === document.getElementById('map-wrap') || e.target.id === 'map-svg') tip.style.display='none';
+});
+
+window.setFilter = function(cat, btn) {
+  currentFilter = cat;
+  document.querySelectorAll('.fp').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  tip.style.display = 'none';
+  render();
+};
+
+// Re-render on resize (orientation change etc)
+window.addEventListener('resize', render);
+render();
+</script>
+</body>
+</html>
